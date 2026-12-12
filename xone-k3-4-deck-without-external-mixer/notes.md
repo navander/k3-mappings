@@ -1,4 +1,4 @@
-A three-layer mapping for the Xone:K3 controlling four decks in Traktor Pro 4.
+A three-layer mapping for the Xone:K3 controlling four decks in Traktor Pro 4 without an external mixer.
 The Layer button cycles through the layers and its LED shows the active one;
 **Exit** works as Shift.
 

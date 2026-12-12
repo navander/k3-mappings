@@ -1,0 +1,10 @@
+{
+  "title": "Allen & Heath Xone:K3 – 4 decks (Traktor Pro 4)",
+  "summary": "A three-layer mapping for the Xone:K3 controlling four decks in Traktor Pro 4.",
+  "tags": ["traktor", "xone-k3"],
+  "layers": [
+    { "title": "Mixing", "description": "Loops, hotcues, tempo, cue and play" },
+    { "title": "Effects", "description": "FX units 1 and 2 and mixer FX" },
+    { "title": "Stems", "description": "Mute drums, bass, melody and vocals" }
+  ]
+}

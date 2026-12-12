@@ -1,0 +1,82 @@
+name: Release mappings
+
+# On every push to main, each mapping folder with changes is rendered and released
+# as <folder>-v<N>. Then acido.tech is told to rebuild so it shows the new release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mapping:
+        description: Mapping folder to release, or "all"
+        required: true
+        default: all
+
+permissions:
+  contents: write # create tags and releases in this repo
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags (for version numbers) and the diff of this push
+
+      - name: Find changed mappings
+        id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT: ${{ inputs.mapping }}
+        run: |
+          all=$(ls -d */ | sed 's#/$##' | while read -r d; do ls "$d"/*.tsi >/dev/null 2>&1 && echo "$d"; done)
+          if [ -n "$INPUT" ] && [ "$INPUT" != all ]; then
+            list=$INPUT
+          elif [ -n "$INPUT" ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            list=$all # manual "all", or first push / history rewritten
+          else
+            list=$(git diff --name-only "$BEFORE" HEAD | cut -d/ -f1 | sort -u | grep -Fxf <(echo "$all") || true)
+          fi
+          echo "Mappings: ${list:-none}"
+          echo "list<<EOF" >> "$GITHUB_OUTPUT"; echo "$list" >> "$GITHUB_OUTPUT"; echo "EOF" >> "$GITHUB_OUTPUT"
+
+      - name: Check out k3-tsi-editor
+        if: steps.changed.outputs.list != ''
+        uses: actions/checkout@v4
+        with:
+          repository: navander/k3-tsi-editor
+          token: ${{ secrets.EDITOR_TOKEN }}
+          path: .editor
+
+      - uses: actions/setup-node@v4
+        if: steps.changed.outputs.list != ''
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .editor/package-lock.json
+
+      - name: Install editor
+        if: steps.changed.outputs.list != ''
+        run: npm ci --prefix .editor
+
+      - name: Render and release
+        if: steps.changed.outputs.list != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EDITOR_DIR: .editor
+          CHROME: /usr/bin/google-chrome
+          LIST: ${{ steps.changed.outputs.list }}
+        run: |
+          while read -r m; do
+            [ -n "$m" ] && scripts/release.sh "$m"
+          done <<< "$LIST"
+
+      - name: Rebuild acido.tech
+        if: steps.changed.outputs.list != ''
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: gh api repos/navander/acido.tech/dispatches -f event_type=mappings-released
